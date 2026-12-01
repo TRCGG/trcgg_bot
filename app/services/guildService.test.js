@@ -286,17 +286,17 @@ test('봇 관리자 소유 서버는 개수 제한을 받지 않는다', async (
   assert.match(client.sent[0].content, /신규 등록/);
 });
 
-test('멤버 5명 미만 서버는 새로 등록하지 않고 보류한다', async () => {
+test('멤버가 적은 서버도 바로 등록한다', async () => {
   const requests = mockGuildApi({ getStatus: 404, postBody: dbGuild('9', '클랜') });
   const client = makeNotifyClient();
 
-  await withNotifyChannel(() => guildService.on_guild_join(client, { ...joinedGuild, memberCount: 4 }));
+  await withNotifyChannel(() => guildService.on_guild_join(client, { ...joinedGuild, memberCount: 1 }));
 
-  assert.deepStrictEqual(requests, ['GET']);
-  assert.match(client.sent[0].content, /⏸️ .* 등록 보류 \(멤버 5명 미만, 첫 리플 업로드 때 등록\) · 4명/);
+  assert.deepStrictEqual(requests, ['GET', 'POST']);
+  assert.match(client.sent[0].content, /🟢 .* 신규 등록 · 1명/);
 });
 
-test('멤버가 적어도 이미 등록된 길드는 다시 초대로 표시한다', async () => {
+test('이미 등록된 길드는 다시 초대로 표시한다', async () => {
   mockGuildApi({ getStatus: 200 });
   const client = makeNotifyClient();
 
@@ -349,15 +349,6 @@ test('자동 퇴장 뒤 GuildDelete를 놓쳐도 다시 초대된 서버의 퇴�
     await guildService.on_guild_leave(client, joined);
     assert.match(client.sent[1].content, /🔴 .* 나감/);
   });
-});
-
-test('멤버가 정확히 5명이면 등록한다', async () => {
-  const requests = mockGuildApi({ getStatus: 404, postBody: dbGuild('9', '클랜') });
-  const client = makeNotifyClient();
-
-  await withNotifyChannel(() => guildService.on_guild_join(client, { ...joinedGuild, memberCount: 5 }));
-
-  assert.deepStrictEqual(requests, ['GET', 'POST']);
 });
 
 test('소유자를 알 수 없는 서버는 개수 제한 없이 등록한다', async () => {
