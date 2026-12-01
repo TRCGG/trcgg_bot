@@ -173,7 +173,6 @@ const notify = async (client, content) => {
 
 // 미인증 봇은 서버 100개까지만 들어갈 수 있어, 서버를 계속 만들어 초대하면 한도가 찬다.
 const MAX_GUILDS_PER_OWNER = 2;
-const MIN_MEMBERS_TO_REGISTER = 5;
 
 // 자동 퇴장도 GuildDelete를 일으킨다. 퇴장 알림이 한 번 더 나가지 않게 표시해 둔다.
 const auto_left = new Set();
@@ -191,9 +190,6 @@ const register_joined_guild = async (guild) => {
 	if (existing) {
 		const registered = existing.createDate ? ` (등록 ${to_kst(new Date(existing.createDate)).slice(0, 10)})` : '';
 		return { icon: '⚪', text: `다시 초대${registered}` };
-	}
-	if ((guild.memberCount ?? MIN_MEMBERS_TO_REGISTER) < MIN_MEMBERS_TO_REGISTER) {
-		return { icon: '⏸️', text: `등록 보류 (멤버 ${MIN_MEMBERS_TO_REGISTER}명 미만, 첫 리플 업로드 때 등록)` };
 	}
 	const saved = await guildClient.create_guild(guild.id, guild.name);
 	return saved?.isDeleted
