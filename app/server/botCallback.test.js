@@ -16,7 +16,11 @@ const channel = (id) => {
 	channels.set(id, { id, sent, send: async (p) => sent.push(p) });
 	return sent;
 };
-const client = { channels: { cache: { get: (id) => channels.get(id) } } };
+const dms = [];
+const client = {
+	channels: { cache: { get: (id) => channels.get(id) } },
+	users: { fetch: async (id) => ({ id, send: async (p) => dms.push([id, p]) }) },
+};
 
 let server;
 test.before(async () => {
@@ -96,4 +100,17 @@ test('없는 경로·프로토타입 키는 404', async () => {
 		const res = await post(path, {});
 		assert.strictEqual(res.status, 404, path);
 	}
+});
+
+test('롤 계정 연동 결과를 본인 DM으로 보낸다', async () => {
+	const res = await post('/post-riot-link', { result: 'verified', discordMemberId: '42', riotName: 'A', riotTag: 'KR1' });
+	assert.strictEqual(res.status, 200);
+	assert.strictEqual(dms.at(-1)[0], '42');
+});
+
+test('롤 계정 연동: 결과 값이 틀리거나 필드가 없으면 400', async () => {
+	let res = await post('/post-riot-link', { result: 'done', discordMemberId: '42', riotName: 'A', riotTag: 'KR1' });
+	assert.strictEqual(res.status, 400);
+	res = await post('/post-riot-link', { result: 'expired', discordMemberId: '42' });
+	assert.strictEqual(res.status, 400);
 });
