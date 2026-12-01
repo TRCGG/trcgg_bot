@@ -1,5 +1,6 @@
 const http = require('node:http');
 const { safeSend } = require('../utils/discordUtils');
+const { postDonation } = require('../services/donationService');
 
 /**
  * 백엔드 → 봇 콜백 수신용 경량 HTTP 서버 (TRC-226 단계 2)
@@ -7,13 +8,70 @@ const { safeSend } = require('../utils/discordUtils');
  * 불변식:
  * - 반드시 127.0.0.1(localhost)에만 바인드한다 — 외부 노출 금지.
  * - x-discord-bot 헤더가 env DISCORD_BOT_SECRET과 일치할 때만 처리, 불일치 시 404로 위장.
- * - 서버 기동 실패(포트 충돌 등)해도 봇 본체는 죽지 않는다 (!다음코드 수동 폴백으로 운영 가능).
+ * - 서버 기동 실패(포트 충돌 등)해도 봇 본체는 죽지 않는다 (!다음코드·!후원대기 수동 폴백으로 운영 가능).
  *
  * express는 봇 의존성에 없으므로 node:http만 사용(새 의존성 추가 금지).
  */
 
 const DEFAULT_PORT = 19902;
 const MAX_BODY_BYTES = 1e6; // 과대 페이로드 방어
+
+const json = (res, status, body) =>
+	res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+
+const postNextCode = async (client, body, res) => {
+	const { channelId, code, remaining } = body;
+	if (!channelId || !code) {
+		json(res, 400, { status: 'error', reason: 'missing_fields' });
+		return;
+	}
+
+	try {
+		const channel = client.channels.cache.get(channelId);
+		if (!channel) {
+			json(res, 404, { status: 'error', reason: 'channel_not_found' });
+			return;
+		}
+
+		const remainingText =
+			remaining !== undefined && remaining !== null ? `\n:ticket: 남은 코드 ${remaining}개` : '';
+		const sent = await safeSend(
+			channel,
+			`:arrow_forward: **다음 코드**\n\`\`\`${code}\`\`\`${remainingText}`,
+		);
+
+		if (!sent) {
+			json(res, 502, { status: 'error', reason: 'post_failed' });
+			return;
+		}
+
+		json(res, 200, { status: 'ok' });
+	} catch (error) {
+		console.error('[botCallback] 코드 게시 실패:', error);
+		json(res, 500, { status: 'error', reason: 'post_failed' });
+	}
+};
+
+// 백엔드는 이 응답을 로그로만 남긴다. 게시가 빠지면 관리자가 !후원대기로 다시 올린다.
+const postDonationNotice = async (client, body, res) => {
+	if (!body.id || !body.amount) {
+		json(res, 400, { status: 'error', reason: 'missing_fields' });
+		return;
+	}
+
+	try {
+		const sent = await postDonation(client, body);
+		json(res, sent ? 200 : 502, sent ? { status: 'ok' } : { status: 'error', reason: 'post_failed' });
+	} catch (error) {
+		console.error('[botCallback] 후원 알림 게시 실패:', error);
+		json(res, 500, { status: 'error', reason: 'post_failed' });
+	}
+};
+
+const ROUTES = {
+	'/post-next-code': postNextCode,
+	'/post-donation': postDonationNotice,
+};
 
 /**
  * @param {import('discord.js').Client} client
@@ -24,8 +82,8 @@ const start = (client) => {
 	const port = Number(process.env.BOT_CALLBACK_PORT) || DEFAULT_PORT;
 
 	const server = http.createServer((req, res) => {
-		// 라우팅: POST /post-next-code 외에는 404.
-		if (req.method !== 'POST' || req.url !== '/post-next-code') {
+		const route = Object.hasOwn(ROUTES, req.url) ? ROUTES[req.url] : undefined;
+		if (req.method !== 'POST' || !route) {
 			res.writeHead(404).end();
 			return;
 		}
@@ -54,52 +112,11 @@ const start = (client) => {
 			try {
 				body = JSON.parse(raw || '{}');
 			} catch (e) {
-				res
-					.writeHead(400, { 'Content-Type': 'application/json' })
-					.end(JSON.stringify({ status: 'error', reason: 'invalid_json' }));
+				json(res, 400, { status: 'error', reason: 'invalid_json' });
 				return;
 			}
 
-			const { channelId, code, remaining } = body;
-			if (!channelId || !code) {
-				res
-					.writeHead(400, { 'Content-Type': 'application/json' })
-					.end(JSON.stringify({ status: 'error', reason: 'missing_fields' }));
-				return;
-			}
-
-			try {
-				const channel = client.channels.cache.get(channelId);
-				if (!channel) {
-					res
-						.writeHead(404, { 'Content-Type': 'application/json' })
-						.end(JSON.stringify({ status: 'error', reason: 'channel_not_found' }));
-					return;
-				}
-
-				const remainingText =
-					remaining !== undefined && remaining !== null ? `\n:ticket: 남은 코드 ${remaining}개` : '';
-				const sent = await safeSend(
-					channel,
-					`:arrow_forward: **다음 코드**\n\`\`\`${code}\`\`\`${remainingText}`,
-				);
-
-				if (!sent) {
-					res
-						.writeHead(502, { 'Content-Type': 'application/json' })
-						.end(JSON.stringify({ status: 'error', reason: 'post_failed' }));
-					return;
-				}
-
-				res
-					.writeHead(200, { 'Content-Type': 'application/json' })
-					.end(JSON.stringify({ status: 'ok' }));
-			} catch (error) {
-				console.error('[botCallback] 코드 게시 실패:', error);
-				res
-					.writeHead(500, { 'Content-Type': 'application/json' })
-					.end(JSON.stringify({ status: 'error', reason: 'post_failed' }));
-			}
+			await route(client, body ?? {}, res);
 		});
 	});
 

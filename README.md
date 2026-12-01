@@ -25,7 +25,8 @@ trcgg_bot/
 │   │   ├── statisticsCommand.js  # 장인, 클랜통계
 │   │   ├── manageCommand.js      # 부캐 관리, 탈퇴/복귀, drop, doc
 │   │   ├── recruitCommand.js     # 내전모집(ㄴㅈ)
-│   │   └── guildCommand.js       # 길드 관리 (관리자 전용)
+│   │   ├── guildCommand.js       # 길드 관리 (관리자 전용)
+│   │   └── donationCommand.js    # 후원대기 (관리자 전용)
 │   ├── services/                 # 비즈니스 로직 레이어
 │   │   ├── recordService.js      # 전적 Embed 생성
 │   │   ├── replayService.js      # 리플레이 저장/삭제
@@ -33,13 +34,15 @@ trcgg_bot/
 │   │   ├── managementService.js  # 부캐, 계정 상태 관리
 │   │   ├── recruitStore.js       # 내전 모집 상태 (메모리)
 │   │   ├── recruitService.js     # 내전 모집 패널 · 버튼 처리
-│   │   └── guildService.js       # 길드 목록, 클랜원 관리
+│   │   ├── guildService.js       # 길드 목록, 클랜원 관리
+│   │   └── donationService.js    # 후원 승인 요청 메시지 · 승인/거절 버튼 처리
 │   ├── client/                   # API 호출 레이어
 │   │   ├── recordClient.js       # 전적 API (/matches)
 │   │   ├── replayClient.js       # 리플레이 API (/replays)
 │   │   ├── statisticsClient.js   # 통계 API
 │   │   ├── managementClient.js   # 관리 API
-│   │   └── guildClient.js        # 길드 API
+│   │   ├── guildClient.js        # 길드 API
+│   │   └── donationClient.js     # 후원 관리 API (/admin/donations)
 │   ├── events/                   # Discord 이벤트 핸들러
 │   │   ├── ready.js              # 봇 시작 시 스케줄 등록
 │   │   ├── onMessage.js          # 메시지 명령어 처리 + .rofl 파일 자동 등록
@@ -118,6 +121,7 @@ trcgg_bot/
 | `!디스코드길드목록` | 봇이 입장한 Discord 서버 목록 조회 |
 | `!길드떠나기 길드ID` | 봇이 특정 서버 퇴장 |
 | `!클랜원목록` | 클랜원 목록 엑셀 파일 다운로드 |
+| `!후원대기` | 승인 대기 후원을 승인/거절 버튼 메시지로 다시 올림 (`DONATION_CHANNEL_ID` 채널에서만) |
 
 ### 기타
 
@@ -148,6 +152,7 @@ DISCORD_BOT_SECRET=     # API 인증 헤더값 (x-discord-bot)
 ADMIN_ID=               # 슈퍼 어드민 Discord 사용자 ID
 TRC_CHANNEL_ID=         # 스케줄 알림 메시지 발송 채널 ID
 GUILD_NOTIFY_CHANNEL_ID= # (선택) 봇의 서버 입장·퇴장 알림을 보낼 텍스트 채널 ID (스레드·포럼 글 불가)
+DONATION_CHANNEL_ID=    # 후원 승인 요청을 올릴 관리 채널 ID (입금자명이 보이므로 관리자 전용 채널)
 NODE_ENV=               # development 설정 시 dev.gmok.kr 사용
 BOT_CALLBACK_PORT=      # (선택) 백엔드 콜백 수신 포트 (기본 19902)
 ```
