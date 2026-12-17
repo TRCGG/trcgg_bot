@@ -1,6 +1,7 @@
 const http = require('node:http');
 const { safeSend } = require('../utils/discordUtils');
 const { postDonation } = require('../services/donationService');
+const { sendRecruitTimeNotice } = require('../services/recruitTimeNoticeService');
 const { RESULTS: RIOT_LINK_RESULTS, sendRiotLinkNotice } = require('../services/riotLinkNoticeService');
 
 /**
@@ -84,10 +85,23 @@ const postRiotLinkNotice = async (client, body, res) => {
 	json(res, 200, outcome === 'dm_closed' ? { status: 'ok', reason: 'dm_closed' } : { status: 'ok' });
 };
 
+const postRecruitTimeNotice = async (client, body, res) => {
+	const members = Array.isArray(body.members) ? body.members : [];
+	if (!body.recruitId || !body.title || members.length === 0 || !members.every((m) => m?.discordMemberId)) {
+		json(res, 400, { status: 'error', reason: 'missing_fields' });
+		return;
+	}
+
+	// 다 보내는 데 수십 초가 걸려 백엔드 제한 시간(5초)을 넘기므로, 받았다고 먼저 답한다.
+	sendRecruitTimeNotice(client, body);
+	json(res, 202, { status: 'ok' });
+};
+
 const ROUTES = {
 	'/post-next-code': postNextCode,
 	'/post-donation': postDonationNotice,
 	'/post-riot-link': postRiotLinkNotice,
+	'/post-recruit-time': postRecruitTimeNotice,
 };
 
 /**
