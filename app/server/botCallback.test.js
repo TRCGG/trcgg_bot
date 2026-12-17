@@ -114,3 +114,22 @@ test('롤 계정 연동: 결과 값이 틀리거나 필드가 없으면 400', as
 	res = await post('/post-riot-link', { result: 'expired', discordMemberId: '42' });
 	assert.strictEqual(res.status, 400);
 });
+
+test('모집 시간 변경은 받았다고 먼저 답하고 신청자에게 DM을 보낸다', async () => {
+	const res = await post('/post-recruit-time', {
+		guildId: 'g1', recruitId: 31, title: '내전', from: '2026-12-18T11:00:00.000Z', to: null,
+		members: [{ discordMemberId: '77', timeConflicts: [] }],
+	});
+	assert.strictEqual(res.status, 202);
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	assert.strictEqual(dms.at(-1)[0], '77');
+});
+
+test('모집 시간 변경: 신청자가 없거나 필드가 없으면 400', async () => {
+	let res = await post('/post-recruit-time', { recruitId: 31, title: '내전', members: [] });
+	assert.strictEqual(res.status, 400);
+	res = await post('/post-recruit-time', { recruitId: 31, members: [{ discordMemberId: '77' }] });
+	assert.strictEqual(res.status, 400);
+	res = await post('/post-recruit-time', { recruitId: 31, title: '내전', members: [null] });
+	assert.strictEqual(res.status, 400);
+});
