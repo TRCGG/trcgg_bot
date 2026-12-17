@@ -44,11 +44,25 @@ test('바뀌기 전후 시각을 보여 주고, 제목 마크다운과 멘션을
 });
 
 test('제목에 넣은 위장 링크는 링크가 되지 않는다', () => {
-	const title = '[무료](https://example.com)';
-	const conflict = { recruitId: 1, title, startDate: TO };
-	const { content } = buildRecruitTimeNotice(notice({ title }), [conflict], title);
-	assert.strictEqual(content.split(String.raw`\[무료]`).length - 1, 3);
-	assert.doesNotMatch(content, /(?<!\\)\[무료\]/);
+	const titles = [
+		'[무료](https://a.kr)',
+		'[[무료](https://a.kr)',
+		'[a](b)[무료](https://a.kr)',
+		String.raw`\[무료](https://a.kr)`,
+		String.raw`https://a.kr\[무료](https://a.kr)`,
+	];
+	for (const title of titles) {
+		const conflict = { recruitId: 1, title, startDate: TO };
+		const { content } = buildRecruitTimeNotice(notice({ title }), [conflict], title);
+		const live = content.replace(/\\./g, '');
+		assert.ok(content.includes('무료'), title);
+		assert.doesNotMatch(live, /[[\]]/, title);
+	}
+});
+
+test('제목의 줄바꿈은 공백으로 바꿔 DM에 줄을 끼워 넣지 못하게 한다', () => {
+	const { content } = buildRecruitTimeNotice(notice({ title: '내전\n# 공지' }));
+	assert.ok(content.includes('**내전 # 공지**'));
 });
 
 test('시각이 null이면 모바시로 보여 준다', () => {

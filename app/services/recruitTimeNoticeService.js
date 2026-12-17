@@ -1,12 +1,11 @@
 const { setTimeout: sleep } = require('node:timers/promises');
-const { escapeMarkdown } = require('discord.js');
 const { DiscordCode } = require('../utils/discordUtils');
 
 // 짧은 시간에 많은 DM 채널을 열면 디스코드 스팸 감지에 걸릴 수 있어 한 명씩 간격을 두고 보낸다.
 const DM_GAP_MS = 1000;
 
-// 제목은 클랜원이 정한다. maskedLink는 기본값이 꺼짐이라, 켜지 않으면 봇 DM에 위장 링크를 넣을 수 있다.
-const escape = (text) => escapeMarkdown(text, { maskedLink: true });
+// 제목은 클랜원이 정한다. discord.js의 escapeMarkdown은 첫 대괄호만 막아 [[글자](주소) 같은 위장 링크가 봇 DM에 남는다.
+const escape = (text) => text.replace(/\s+/g, ' ').replace(/[\\*_~`|<>[\]]/g, '\\$&');
 
 const formatTime = (iso) => (iso ? `<t:${Math.floor(Date.parse(iso) / 1000)}:f>` : '모바시');
 
