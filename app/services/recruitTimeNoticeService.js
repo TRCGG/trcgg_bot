@@ -19,7 +19,7 @@ const buildRecruitTimeNotice = ({ title, from, to }, timeConflicts = [], guildNa
 	if (timeConflicts.length > 0) {
 		lines.push(
 			'',
-			'⚠️ **신청하신 다른 내전과 시간이 겹쳐요**',
+			'⚠️ **신청하신 다른 모집과 시간이 겹쳐요**',
 			...timeConflicts.map((c) => `- **${escape(c.title)}** ${formatTime(c.startDate)}`),
 		);
 	}
