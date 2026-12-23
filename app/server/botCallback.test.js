@@ -16,7 +16,11 @@ const channel = (id) => {
 	channels.set(id, { id, sent, send: async (p) => sent.push(p) });
 	return sent;
 };
-const client = { channels: { cache: { get: (id) => channels.get(id) } } };
+const dms = [];
+const client = {
+	channels: { cache: { get: (id) => channels.get(id) } },
+	users: { fetch: async (id) => ({ id, send: async (p) => dms.push([id, p]) }) },
+};
 
 let server;
 test.before(async () => {
@@ -96,4 +100,36 @@ test('없는 경로·프로토타입 키는 404', async () => {
 		const res = await post(path, {});
 		assert.strictEqual(res.status, 404, path);
 	}
+});
+
+test('롤 계정 연동 결과를 본인 DM으로 보낸다', async () => {
+	const res = await post('/post-riot-link', { result: 'verified', discordMemberId: '42', riotName: 'A', riotTag: 'KR1' });
+	assert.strictEqual(res.status, 200);
+	assert.strictEqual(dms.at(-1)[0], '42');
+});
+
+test('롤 계정 연동: 결과 값이 틀리거나 필드가 없으면 400', async () => {
+	let res = await post('/post-riot-link', { result: 'done', discordMemberId: '42', riotName: 'A', riotTag: 'KR1' });
+	assert.strictEqual(res.status, 400);
+	res = await post('/post-riot-link', { result: 'expired', discordMemberId: '42' });
+	assert.strictEqual(res.status, 400);
+});
+
+test('모집 시간 변경은 받았다고 먼저 답하고 신청자에게 DM을 보낸다', async () => {
+	const res = await post('/post-recruit-time', {
+		guildId: 'g1', recruitId: 31, title: '내전', from: '2026-12-18T11:00:00.000Z', to: null,
+		members: [{ discordMemberId: '77', timeConflicts: [] }],
+	});
+	assert.strictEqual(res.status, 202);
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	assert.strictEqual(dms.at(-1)[0], '77');
+});
+
+test('모집 시간 변경: 신청자가 없거나 필드가 없으면 400', async () => {
+	let res = await post('/post-recruit-time', { recruitId: 31, title: '내전', members: [] });
+	assert.strictEqual(res.status, 400);
+	res = await post('/post-recruit-time', { recruitId: 31, members: [{ discordMemberId: '77' }] });
+	assert.strictEqual(res.status, 400);
+	res = await post('/post-recruit-time', { recruitId: 31, title: '내전', members: [null] });
+	assert.strictEqual(res.status, 400);
 });

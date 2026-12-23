@@ -1,6 +1,8 @@
 const http = require('node:http');
 const { safeSend } = require('../utils/discordUtils');
 const { postDonation } = require('../services/donationService');
+const { sendRecruitTimeNotice } = require('../services/recruitTimeNoticeService');
+const { RESULTS: RIOT_LINK_RESULTS, sendRiotLinkNotice } = require('../services/riotLinkNoticeService');
 
 /**
  * 백엔드 → 봇 콜백 수신용 경량 HTTP 서버 (TRC-226 단계 2)
@@ -68,9 +70,38 @@ const postDonationNotice = async (client, body, res) => {
 	}
 };
 
+const postRiotLinkNotice = async (client, body, res) => {
+	if (!RIOT_LINK_RESULTS.includes(body.result) || !body.discordMemberId || !body.riotName || !body.riotTag) {
+		json(res, 400, { status: 'error', reason: 'missing_fields' });
+		return;
+	}
+
+	// DM을 닫아 둔 사용자는 흔하고 고칠 방법도 없어, 백엔드가 실패로 기록하지 않게 200으로 답한다.
+	const outcome = await sendRiotLinkNotice(client, body);
+	if (outcome === 'failed') {
+		json(res, 502, { status: 'error', reason: 'dm_failed' });
+		return;
+	}
+	json(res, 200, outcome === 'dm_closed' ? { status: 'ok', reason: 'dm_closed' } : { status: 'ok' });
+};
+
+const postRecruitTimeNotice = async (client, body, res) => {
+	const members = Array.isArray(body.members) ? body.members : [];
+	if (!body.recruitId || !body.title || members.length === 0 || !members.every((m) => m?.discordMemberId)) {
+		json(res, 400, { status: 'error', reason: 'missing_fields' });
+		return;
+	}
+
+	// 다 보내는 데 수십 초가 걸려 백엔드 제한 시간(5초)을 넘기므로, 받았다고 먼저 답한다.
+	sendRecruitTimeNotice(client, body);
+	json(res, 202, { status: 'ok' });
+};
+
 const ROUTES = {
 	'/post-next-code': postNextCode,
 	'/post-donation': postDonationNotice,
+	'/post-riot-link': postRiotLinkNotice,
+	'/post-recruit-time': postRecruitTimeNotice,
 };
 
 /**
